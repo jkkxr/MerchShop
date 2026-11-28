@@ -1,0 +1,13 @@
+@host = https://localhost:7142
+
+###
+GET {{host}}/api/product
+
+###
+GET {{host}}/api/product/1
+
+###
+GET {{host}}/api/product/6
+
+###
+GET {{host}}/api/product/4

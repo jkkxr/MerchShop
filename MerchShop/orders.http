@@ -1,0 +1,21 @@
+# For more info on HTTP files go to https://aka.ms/vs/httpfile
+@host = https://localhost:7142
+
+### 
+POST {{host}}/api/orders
+Content-Type: application/json
+
+###
+GET {{host}}/api/orders/2
+
+###
+POST {{host}}/api/orders/2/items
+Content-Type: application/json
+
+{
+  "productId": 3,
+  "quantity": 2
+}
+
+###
+DELETE {{host}}/api/orders/2/items/3
