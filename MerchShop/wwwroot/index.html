@@ -36,6 +36,8 @@
 
         .product-price,
         .cart-badge span,
+        .status-pill,
+        .qty-val,
         .total-box span:last-child,
         input[type="number"] {
             font-family: 'JetBrains Mono', monospace;
@@ -126,9 +128,14 @@
             border: 1px solid var(--border);
         }
 
-            button:hover {
+            button:hover:not(:disabled) {
                 background: #24242b;
                 border-color: #3a3a45;
+            }
+
+            button:disabled {
+                opacity: 0.45;
+                cursor: not-allowed;
             }
 
             button.primary {
@@ -137,7 +144,7 @@
                 color: #0c0c0e;
             }
 
-                button.primary:hover {
+                button.primary:hover:not(:disabled) {
                     background: var(--accent-hover);
                     border-color: var(--accent-hover);
                 }
@@ -150,11 +157,18 @@
                 font-size: 0.82rem;
             }
 
-                button.danger:hover {
+                button.danger:hover:not(:disabled) {
                     background: #24242b;
                     border-color: var(--accent);
                     color: var(--text);
                 }
+
+            button.step-btn {
+                padding: 5px 10px;
+                font-size: 0.88rem;
+                border-radius: 8px;
+                line-height: 1;
+            }
 
         main {
             max-width: 1180px;
@@ -179,15 +193,47 @@
             padding: 20px;
         }
 
+        .cart-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+            .cart-header h2 {
+                margin: 0;
+            }
+
         h2 {
             margin: 0 0 16px;
             font-size: 1.1rem;
             letter-spacing: -0.01em;
         }
 
+        .status-pill {
+            font-size: 0.78rem;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: var(--surface-2);
+            color: var(--muted);
+        }
+
+            .status-pill.placed {
+                border-color: var(--text);
+                color: var(--text);
+            }
+
+        .placed-info {
+            font-size: 0.82rem;
+            color: var(--muted);
+            margin-bottom: 14px;
+        }
+
         .products-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
             gap: 14px;
         }
 
@@ -227,18 +273,21 @@
 
         .product-actions {
             display: flex;
-            gap: 8px;
+            gap: 6px;
             align-items: center;
+            flex-wrap: wrap;
         }
 
             .product-actions input {
-                width: 64px;
-                padding: 7px 8px;
+                width: 56px;
+                padding: 6px 6px;
+                text-align: center;
             }
 
-            .product-actions button {
+            .product-actions button.primary {
                 flex: 1;
                 padding: 8px 10px;
+                min-width: 90px;
             }
 
         .cart-items {
@@ -270,6 +319,19 @@
             margin-top: 2px;
         }
 
+        .qty-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        .qty-val {
+            min-width: 22px;
+            text-align: center;
+            font-size: 0.88rem;
+        }
+
         .cart-item-right {
             display: flex;
             align-items: center;
@@ -286,6 +348,12 @@
             align-items: center;
             font-size: 1.05rem;
             font-weight: 700;
+        }
+
+        .checkout-btn {
+            width: 100%;
+            margin-top: 14px;
+            padding: 11px 14px;
         }
 
         .empty {
@@ -353,7 +421,11 @@
         </section>
 
         <aside class="panel">
-            <h2>Поточний кошик</h2>
+            <div class="cart-header">
+                <h2>Поточний кошик</h2>
+                <span id="orderStatusBadge" class="status-pill">—</span>
+            </div>
+            <div id="placedAtInfo" class="placed-info" style="display: none;"></div>
             <div id="cartItems" class="cart-items">
                 <div class="empty">Створи або відкрий кошик, щоб додати товари.</div>
             </div>
@@ -361,6 +433,7 @@
                 <span>Разом:</span>
                 <span id="cartTotal">0.00 грн</span>
             </div>
+            <button id="checkoutBtn" class="primary checkout-btn" type="button" disabled>Оформити замовлення</button>
         </aside>
     </main>
 

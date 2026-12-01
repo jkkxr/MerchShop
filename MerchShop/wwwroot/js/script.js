@@ -4,6 +4,7 @@
 };
 
 let currentOrderId = null;
+let currentOrderStatus = null;
 let toastTimer = null;
 
 function showToast(message, type = 'ok') {
@@ -13,7 +14,7 @@ function showToast(message, type = 'ok') {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
         el.className = 'toast';
-    }, 3200);
+    }, 3500);
 }
 
 function formatMoney(val) {
@@ -30,6 +31,30 @@ function setOrderId(id) {
     } else {
         localStorage.removeItem('merchshop_order_id');
     }
+}
+
+async function extractErrorMessage(res, fallback) {
+    try {
+        const text = await res.text();
+        if (!text) return fallback;
+        const parsed = JSON.parse(text);
+        if (typeof parsed === 'string') return parsed;
+        if (Array.isArray(parsed)) {
+            const joined = parsed.map(e => e.errorMessage || e.ErrorMessage).filter(Boolean).join('; ');
+            return joined || fallback;
+        }
+        return parsed.message || parsed.title || text;
+    } catch {
+        return fallback;
+    }
+}
+
+function stepProductQty(productId, delta) {
+    const input = document.getElementById(`qty-${productId}`);
+    if (!input) return;
+    const current = Number(input.value || 1);
+    const next = Math.max(1, current + delta);
+    input.value = next;
 }
 
 async function loadProducts() {
@@ -52,7 +77,9 @@ async function loadProducts() {
               <div class="product-price">${formatMoney(p.price)}</div>
             </div>
             <div class="product-actions">
+              <button class="step-btn" type="button" onclick="stepProductQty(${p.id}, -1)">-</button>
               <input id="qty-${p.id}" type="number" min="1" value="1" />
+              <button class="step-btn" type="button" onclick="stepProductQty(${p.id}, 1)">+</button>
               <button class="primary" type="button" onclick="addItem(${p.id})">У кошик</button>
             </div>
           </div>
@@ -79,8 +106,16 @@ async function createOrder() {
 async function loadCart() {
     const container = document.getElementById('cartItems');
     const totalEl = document.getElementById('cartTotal');
+    const statusBadge = document.getElementById('orderStatusBadge');
+    const placedAtInfo = document.getElementById('placedAtInfo');
+    const checkoutBtn = document.getElementById('checkoutBtn');
 
     if (!currentOrderId) {
+        currentOrderStatus = null;
+        statusBadge.textContent = '—';
+        statusBadge.className = 'status-pill';
+        placedAtInfo.style.display = 'none';
+        checkoutBtn.disabled = true;
         container.innerHTML = '<div class="empty">Створи або відкрий кошик, щоб додати товари.</div>';
         totalEl.textContent = formatMoney(0);
         return;
@@ -89,6 +124,11 @@ async function loadCart() {
     try {
         const res = await fetch(`${API.orders}/${currentOrderId}`);
         if (res.status === 404) {
+            currentOrderStatus = null;
+            statusBadge.textContent = 'Not Found';
+            statusBadge.className = 'status-pill';
+            placedAtInfo.style.display = 'none';
+            checkoutBtn.disabled = true;
             container.innerHTML = `<div class="empty">Кошик #${currentOrderId} не знайдено.</div>`;
             totalEl.textContent = formatMoney(0);
             return;
@@ -97,6 +137,21 @@ async function loadCart() {
 
         const order = await res.json();
         const items = order.items ?? [];
+        currentOrderStatus = order.status ?? 'Cart';
+
+        statusBadge.textContent = currentOrderStatus;
+        statusBadge.className = currentOrderStatus === 'Placed' ? 'status-pill placed' : 'status-pill';
+
+        if (order.placedAt) {
+            const dt = new Date(order.placedAt);
+            placedAtInfo.textContent = `Оформлено: ${dt.toLocaleString('uk-UA')}`;
+            placedAtInfo.style.display = 'block';
+        } else {
+            placedAtInfo.style.display = 'none';
+        }
+
+        const isPlaced = currentOrderStatus === 'Placed';
+        checkoutBtn.disabled = isPlaced || items.length === 0;
 
         if (!items.length) {
             container.innerHTML = '<div class="empty">Кошик порожній. Додай щось з каталогу!</div>';
@@ -105,11 +160,16 @@ async function loadCart() {
             <div class="cart-item">
               <div>
                 <div class="cart-item-title">${escapeHtml(item.productName)}</div>
-                <div class="cart-item-sub">${item.quantity} × ${formatMoney(item.price)}</div>
+                <div class="cart-item-sub">Ціна: ${formatMoney(item.price)}</div>
+                <div class="qty-controls">
+                  <button class="step-btn" type="button" ${isPlaced ? 'disabled' : ''} onclick="changeQuantity(${item.productId}, -1)">-</button>
+                  <span class="qty-val">${item.quantity}</span>
+                  <button class="step-btn" type="button" ${isPlaced ? 'disabled' : ''} onclick="changeQuantity(${item.productId}, 1)">+</button>
+                </div>
               </div>
               <div class="cart-item-right">
                 <span>${formatMoney(item.totalPrice)}</span>
-                <button class="danger" type="button" onclick="removeItem(${item.productId})">✕</button>
+                <button class="danger" type="button" ${isPlaced ? 'disabled' : ''} onclick="removeItem(${item.productId})">✕</button>
               </div>
             </div>
           `).join('');
@@ -143,21 +203,37 @@ async function addItem(productId) {
             return;
         }
 
-        if (res.status === 400) {
-            const errors = await res.json();
-            const msg = Array.isArray(errors)
-                ? errors.map(e => e.errorMessage || e.ErrorMessage).filter(Boolean).join('; ')
-                : 'Помилка валідації';
-            showToast(msg || 'Некоректні дані', 'error');
+        const msg = await extractErrorMessage(res, 'Не вдалося додати товар');
+        showToast(msg, 'error');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+async function changeQuantity(productId, delta) {
+    if (!currentOrderId) return;
+
+    try {
+        const url = delta < 0
+            ? `${API.orders}/${currentOrderId}/items/${productId}/subtract`
+            : `${API.orders}/${currentOrderId}/items`;
+
+        const payload = { productId, quantity: delta };
+
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.status === 204) {
+            await loadCart();
+            showToast(delta < 0 ? 'Кількість зменшено' : 'Кількість збільшено');
             return;
         }
 
-        if (res.status === 404) {
-            showToast('Кошик або товар не знайдено', 'error');
-            return;
-        }
-
-        throw new Error('Не вдалося додати товар');
+        const msg = await extractErrorMessage(res, 'Не вдалося змінити кількість');
+        showToast(msg, 'error');
     } catch (err) {
         showToast(err.message, 'error');
     }
@@ -177,12 +253,32 @@ async function removeItem(productId) {
             return;
         }
 
-        if (res.status === 404) {
-            showToast('Позицію або кошик не знайдено', 'error');
+        const msg = await extractErrorMessage(res, 'Не вдалося видалити позицію');
+        showToast(msg, 'error');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+async function checkoutOrder() {
+    if (!currentOrderId) {
+        showToast('Спочатку створи або відкрий кошик', 'error');
+        return;
+    }
+
+    try {
+        const res = await fetch(`${API.orders}/${currentOrderId}/checkout`, {
+            method: 'POST'
+        });
+
+        if (res.status === 204) {
+            await loadCart();
+            showToast(`Замовлення #${currentOrderId} оформлено (Placed)`);
             return;
         }
 
-        throw new Error('Не вдалося видалити позицію');
+        const msg = await extractErrorMessage(res, 'Не вдалося оформити замовлення');
+        showToast(msg, 'error');
     } catch (err) {
         showToast(err.message, 'error');
     }
@@ -206,12 +302,13 @@ document.getElementById('loadOrderBtn').addEventListener('click', async () => {
     setOrderId(val);
     await loadCart();
 });
+document.getElementById('checkoutBtn').addEventListener('click', checkoutOrder);
 
-(async function init() {
-    await loadProducts();
+window.addEventListener('DOMContentLoaded', async () => {
     const savedId = Number(localStorage.getItem('merchshop_order_id'));
-    if (savedId > 0) {
+    if (savedId && savedId > 0) {
         setOrderId(savedId);
-        await loadCart();
     }
-})();
+    await loadProducts();
+    await loadCart();
+});

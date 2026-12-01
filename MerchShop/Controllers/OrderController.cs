@@ -13,7 +13,8 @@ namespace MerchShop.Controllers;
 public class OrdersController(
     OrderService orderService,
     IMapper mapper,
-    IValidator<AddOrderItemDTO> orderValidator
+    IValidator<AddOrderItemDTO> orderValidator,
+    IValidator<SubOrderItemDTO> subOrderItemValidator
 ) : ControllerBase
 {
     [HttpPost]
@@ -43,22 +44,55 @@ public class OrdersController(
         {
             return BadRequest(validationResult.Errors);
         }
-        var added = await orderService.AddOrderItemAsync(id, addOrderItemDTO.ProductId, addOrderItemDTO.Quantity);
-        if(added == null)
+
+        var (ok, statusCode, error) = await orderService.AddOrderItemAsync(id, addOrderItemDTO.ProductId, addOrderItemDTO.Quantity);
+        if (!ok)
         {
-            return NotFound();
+            return StatusCode(statusCode, error);
         }
+
         return NoContent();
     }
 
     [HttpDelete("{id:int}/items/{productId:int}")]
     public async Task<IActionResult> RemoveOrderItem(int id, int productId)
     {
-        var removed = await orderService.RemoveOrderItemAsync(id, productId);
-        if (!removed)
+        var (ok, statusCode, error) = await orderService.RemoveOrderItemAsync(id, productId);
+        if (!ok)
         {
-            return NotFound();
+            return StatusCode(statusCode, error);
         }
+
+        return NoContent();
+    }
+
+    [HttpPost("{id:int}/checkout")]
+    public async Task<IActionResult> CheckoutOrder(int id)
+    {
+        var (ok, statusCode, error) = await orderService.CheckOutOrderAsync(id);
+        if (!ok)
+        {
+            return StatusCode(statusCode, error);
+        }
+
+        return NoContent();
+    }
+
+    [HttpPost("{id:int}/items/{productId:int}/subtract")]
+    public async Task<IActionResult> SubtractOrderItem(int id, int productId, [FromBody] SubOrderItemDTO subOrderItemDto)
+    {
+        var validationResult = await subOrderItemValidator.ValidateAsync(subOrderItemDto);
+        if (!validationResult.IsValid)
+        {
+            return BadRequest(validationResult.Errors);
+        }
+
+        var (ok, statusCode, error) = await orderService.SubtractOrderItemAsync(id, productId, subOrderItemDto.Quantity);
+        if (!ok)
+        {
+            return StatusCode(statusCode, error);
+        }
+
         return NoContent();
     }
 }

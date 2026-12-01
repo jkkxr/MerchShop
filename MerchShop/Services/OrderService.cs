@@ -24,53 +24,132 @@ public class OrderService(MerchApiDb dbContext)
         return order;
     }
 
-    public async Task<Order?> AddOrderItemAsync(int orderId, int productId, int quantity)
+    public async Task<(bool Ok, int StatusCode, string? Error)> AddOrderItemAsync(int orderId, int productId, int quantity)
     {
         var order = await GetOrderByIdAsync(orderId);
         if (order == null)
         {
-            return null;
+            return (false, StatusCodes.Status404NotFound, "Order not found.");
         }
+
+        if (order.Status == OrderStatus.Placed)
+        {
+            return (false, StatusCodes.Status409Conflict, "Cannot modify a placed order.");
+        }
+
+        var existingOrderItem = order.Items.FirstOrDefault(oi => oi.ProductId == productId);
+        if (existingOrderItem != null)
+        {
+            var newQuantity = existingOrderItem.Quantity + quantity;
+            if (newQuantity <= 0)
+            {
+                order.Items.Remove(existingOrderItem);
+            }
+            else
+            {
+                existingOrderItem.Quantity = newQuantity;
+            }
+
+            await dbContext.SaveChangesAsync();
+            return (true, StatusCodes.Status204NoContent, null);
+        }
+
+        if (quantity <= 0)
+        {
+            return (false, StatusCodes.Status400BadRequest, "Quantity must be greater than 0.");
+        }
+
         var product = await dbContext.Products.FirstOrDefaultAsync(p => p.Id == productId && p.IsAvailable);
         if (product == null)
-        { 
-            return null;
-        }
-        var existingOrderItem = order.Items.FirstOrDefault(oi => oi.ProductId == productId);
-        if(existingOrderItem != null)
         {
-            existingOrderItem.Quantity += quantity;
+            return (false, StatusCodes.Status404NotFound, "Product not found.");
         }
-        else
+
+        var orderItem = new OrderItem
         {
-            var orderItem = new OrderItem
-            {
-                OrderId = order.Id,
-                ProductId = product.Id,
-                Quantity = quantity,
-                UnitPrice = product.Price,
-                Product = product
-            };
-            order.Items.Add(orderItem);
-        }
+            OrderId = order.Id,
+            ProductId = product.Id,
+            Quantity = quantity,
+            UnitPrice = product.Price,
+            Product = product
+        };
+
+        order.Items.Add(orderItem);
         await dbContext.SaveChangesAsync();
-        return order;
+        return (true, StatusCodes.Status204NoContent, null);
     }
 
-    public async Task<bool> RemoveOrderItemAsync(int orderId, int productId)
+    public async Task<(bool Ok, int StatusCode, string? Error)> RemoveOrderItemAsync(int orderId, int productId)
     {
         var order = await GetOrderByIdAsync(orderId);
         if (order == null)
         {
-            return false;
+            return (false, StatusCodes.Status404NotFound, "Order not found.");
         }
+
+        if (order.Status == OrderStatus.Placed)
+        {
+            return (false, StatusCodes.Status409Conflict, "Cannot modify a placed order.");
+        }
+
         var orderItem = order.Items.FirstOrDefault(oi => oi.ProductId == productId);
         if (orderItem == null)
         {
-            return false;
+            return (false, StatusCodes.Status404NotFound, "Order item not found.");
         }
+
         order.Items.Remove(orderItem);
         await dbContext.SaveChangesAsync();
-        return true;
+        return (true, StatusCodes.Status204NoContent, null);
+    }
+
+    public async Task<(bool ok, int statusCode, string? Error)> CheckOutOrderAsync(int orderId)
+    {
+        var order = await GetOrderByIdAsync(orderId);
+        if (order == null)
+        {
+            return (false, StatusCodes.Status404NotFound, "Order not found.");
+        }
+        if(order.Items.Count == 0)
+        {
+            return(false, StatusCodes.Status400BadRequest, "Cannot checkout an empty order.");
+        }
+        if(order.Status == OrderStatus.Placed)
+        {
+            return (false, StatusCodes.Status409Conflict, "Order has already been placed.");
+        }
+        order.Status = OrderStatus.Placed;
+        order.PLacedAt = DateTime.UtcNow;
+        await dbContext.SaveChangesAsync();
+        return (true, StatusCodes.Status204NoContent, null);
+    }
+
+    public async Task<(bool ok, int statusCode, string? Error)> SubtractOrderItemAsync(int orderId, int productId, int quantity)
+    {
+        var order = await GetOrderByIdAsync(orderId);
+        if (order == null)
+        {
+            return (false, StatusCodes.Status404NotFound, "Order not found.");
+        }
+
+        if (order.Status == OrderStatus.Placed)
+        {
+            return (false, StatusCodes.Status409Conflict, "Cannot modify a placed order.");
+        }
+
+        var existingOrderItem = order.Items.FirstOrDefault(oi => oi.ProductId == productId);
+        if (existingOrderItem == null)
+        {
+            return (false, StatusCodes.Status404NotFound, "Order item not found.");
+        }
+
+        existingOrderItem.Quantity += quantity;
+        if (existingOrderItem.Quantity <= 0)
+        {
+            dbContext.OrderItems.Remove(existingOrderItem);
+        }
+
+        await dbContext.SaveChangesAsync();
+        return (true, StatusCodes.Status204NoContent, null);
     }
 }
