@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MerchShop.Services;
 
-public class ProductService(MerchApiDb dbContext)
+public class ProductService(MerchApiDb dbContext) : IProductService
 {
     public async Task<List<Product>> GetAvailableProductsAsync()
     {

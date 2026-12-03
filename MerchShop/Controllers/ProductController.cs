@@ -9,7 +9,7 @@ namespace MerchShop.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class ProductController(ProductService productService, IMapper mapper): ControllerBase
+public class ProductController(IProductService productService, IMapper mapper): ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<List<ProductDTO>>> GetProducts()

@@ -17,8 +17,8 @@ builder.Services.AddAutoMapper(c =>
 }, typeof(Program));
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 
-builder.Services.AddScoped<OrderService>();
-builder.Services.AddScoped<ProductService>();
+builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<IProductService, ProductService>();
 
 var app = builder.Build();
 

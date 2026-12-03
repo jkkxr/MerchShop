@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MerchShop.Services;
 
-public class OrderService(MerchApiDb dbContext)
+public class OrderService(MerchApiDb dbContext) : IOrderService
 {
 
     public async Task<int> CreateOrder()

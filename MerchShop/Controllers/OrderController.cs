@@ -11,7 +11,7 @@ namespace MerchShop.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 public class OrdersController(
-    OrderService orderService,
+    IOrderService orderService,
     IMapper mapper,
     IValidator<AddOrderItemDTO> orderValidator,
     IValidator<SubOrderItemDTO> subOrderItemValidator
@@ -22,6 +22,7 @@ public class OrdersController(
     {
         var orderId = await orderService.CreateOrder();
         return CreatedAtAction(nameof(GetOrder), new { id = orderId }, orderId);
+        //return Ok(orderId);
     }
 
     [HttpGet("{id:int}")]
@@ -34,6 +35,7 @@ public class OrdersController(
         }
 
         return Ok(mapper.Map<OrderDTO>(order));
+        //return NotFound();
     }
 
     [HttpPost("{id:int}/items")]
@@ -52,6 +54,7 @@ public class OrdersController(
         }
 
         return NoContent();
+        //return Ok();
     }
 
     [HttpDelete("{id:int}/items/{productId:int}")]
@@ -61,6 +64,7 @@ public class OrdersController(
         if (!ok)
         {
             return StatusCode(statusCode, error);
+            //return StatusCode(statusCode);
         }
 
         return NoContent();
@@ -73,9 +77,11 @@ public class OrdersController(
         if (!ok)
         {
             return StatusCode(statusCode, error);
+            //return StatusCode(statusCode);
         }
 
         return NoContent();
+        //return Ok();
     }
 
     [HttpPost("{id:int}/items/{productId:int}/subtract")]
@@ -91,8 +97,10 @@ public class OrdersController(
         if (!ok)
         {
             return StatusCode(statusCode, error);
+            //return StatusCode(statusCode);
         }
 
         return NoContent();
+        //return Ok();
     }
 }
