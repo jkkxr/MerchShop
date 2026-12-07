@@ -3,6 +3,7 @@ using FluentValidation;
 using MerchShop.Models;
 using MerchShop.Models.DTO;
 using MerchShop.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +11,7 @@ namespace MerchShop.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class OrdersController(
     IOrderService orderService,
     IMapper mapper,
