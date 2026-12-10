@@ -1,5 +1,6 @@
 ﻿using MerchShop.Models;
 using MerchShop.Models.DTO;
+using MerchShop.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -11,14 +12,13 @@ namespace MerchShop.Controllers;
 [Route("api/[controller]")]
 public class AccountController(
     UserManager<AppUser> userManager,
-    SignInManager<AppUser> signInManager
+    SignInManager<AppUser> signInManager,
+    TokenService tokenService
     ) : ControllerBase
 {
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterDto registerDto)
     {
-        signInManager.AuthenticationScheme = IdentityConstants.BearerScheme;
-
         var user = new AppUser
         {
             UserName = registerDto.Email,
@@ -26,30 +26,34 @@ public class AccountController(
             DisplayName = registerDto.DisplayName
         };
         var result = await userManager.CreateAsync(user, registerDto.Password);
-        if(!result.Succeeded)
+        if (!result.Succeeded)
         {
             return BadRequest(result.Errors);
         }
-        return Ok(new { Message = "User registered successfully." });
+        await userManager.AddToRoleAsync(user, UserRoles.User);
+
+        return Ok(new { Message = "User registered successfully" });
     }
 
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginDto loginDto)
     {
-        signInManager.AuthenticationScheme = IdentityConstants.BearerScheme;
-
         var user = await userManager.FindByEmailAsync(loginDto.Email);
         if (user == null)
         {
             return Unauthorized();
         }
-        var result = await signInManager.PasswordSignInAsync(user, loginDto.Password, false, false);
-        if (!result.Succeeded)
+
+        var check = await signInManager.CheckPasswordSignInAsync(user, loginDto.Password, false);
+        if (!check.Succeeded)
         {
             return Unauthorized();
         }
 
-        return new EmptyResult();
+        return Ok(new TokenDto
+        {
+            Token = await tokenService.GenerateTokenAsync(user)
+        });
     }
 
 
@@ -62,11 +66,13 @@ public class AccountController(
         {
             return NotFound();
         }
+        var userRoles = await userManager.GetRolesAsync(user);
         var profileDto = new ProfileDto
         {
             Id = user.Id,
             Email = user.Email,
-            DisplayName = user.DisplayName
+            DisplayName = user.DisplayName,
+            Roles = userRoles.ToList()
         };
         return Ok(profileDto);
     }
@@ -80,6 +86,19 @@ public class AccountController(
         await signInManager.RefreshSignInAsync(user);
 
         return new EmptyResult();
+    }
+
+    [Authorize(Policy = "BackDoorPolicy")]
+    [HttpPost("add-admin-role/{userId:guid}")]
+    public async Task<IActionResult> AddAdminRole(string userId)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        if (user == null)
+        {
+            return NotFound();
+        }
+        await userManager.AddToRoleAsync(user, UserRoles.Admin);
+        return Ok(new { Message = "Admin role added successfully" });
     }
 
 }

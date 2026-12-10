@@ -5,9 +5,9 @@ POST {{host}}/api/account/register
 Content-Type: application/json
 
 {
-    "email": "test1@example.com",
+    "email": "test2@example.com",
     "password": "1111",
-    "displayName": "Test User 1"
+    "displayName": "Test User 2"
 }
 
 ###
@@ -16,23 +16,51 @@ POST {{host}}/api/account/login
 Content-Type: application/json
 
 {
-    "email": "test1@example.com",
+    "email": "test2@example.com",
     "password": "1111"
 }
 
 
 ### 
 GET {{host}}/api/account/profile
-Authorization: Bearer {{login.response.body.$.accessToken}}
+Authorization: Bearer {{login.response.body.$.token}}
 
 
 ### refresh
 POST {{host}}/api/account/refresh
-Authorization: Bearer {{login.response.body.$.accessToken}}
+Authorization: Bearer {{login.response.body.$.token}}
 
 ###
 GET {{host}}/api/orders/1
 
 ###
 GET {{host}}/api/orders/1
-Authorization: Bearer {{login.response.body.$.accessToken}}
+Authorization: Bearer {{login.response.body.$.token}}
+
+###
+@user1id=03672613-89b8-4720-b082-21a41900d6be
+@backdoorKey=7HRArkzckukUWYorvnpxuhnC88lGrxalaJrSCgSIx7m0BwETAZD3v7tqmVzY31/p
+POST {{host}}/api/account/add-admin-role/{{user1id}}
+X-BackDoor: {{backdoorKey}}
+
+###
+POST {{host}}/api/orders
+Authorization: Bearer {{login.response.body.$.token}}
+
+###
+POST {{host}}/api/orders/2/items
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+    "productId": 1,
+    "quantity": 1
+}
+
+### 
+GET {{host}}/api/adminOrders
+Authorization: Bearer {{login.response.body.$.token}}
+
+###
+GET {{host}}/api/adminOrders/1
+Authorization: Bearer {{login.response.body.$.token}}

@@ -7,9 +7,13 @@ namespace MerchShop.Services;
 public class OrderService(MerchApiDb dbContext) : IOrderService
 {
 
-    public async Task<int> CreateOrder()
+    public async Task<int> CreateOrder(string userId)
     {
-        var order = new Order();
+        var order = new Order
+        {
+            UserId = userId
+        };
+
         dbContext.Orders.Add(order);
         await dbContext.SaveChangesAsync();
         return order.Id;
@@ -24,12 +28,17 @@ public class OrderService(MerchApiDb dbContext) : IOrderService
         return order;
     }
 
-    public async Task<(bool Ok, int StatusCode, string? Error)> AddOrderItemAsync(int orderId, int productId, int quantity)
+    public async Task<(bool Ok, int StatusCode, string? Error)> AddOrderItemAsync(int orderId, int productId, int quantity, string userId)
     {
         var order = await GetOrderByIdAsync(orderId);
         if (order == null)
         {
             return (false, StatusCodes.Status404NotFound, "Order not found.");
+        }
+
+        if(order.UserId != userId)
+        {
+            return (false, StatusCodes.Status403Forbidden, "You do not have permission to modify this order.");
         }
 
         if (order.Status == OrderStatus.Placed)
@@ -79,12 +88,17 @@ public class OrderService(MerchApiDb dbContext) : IOrderService
         return (true, StatusCodes.Status204NoContent, null);
     }
 
-    public async Task<(bool Ok, int StatusCode, string? Error)> RemoveOrderItemAsync(int orderId, int productId)
+    public async Task<(bool Ok, int StatusCode, string? Error)> RemoveOrderItemAsync(int orderId, int productId, string userId)
     {
         var order = await GetOrderByIdAsync(orderId);
         if (order == null)
         {
             return (false, StatusCodes.Status404NotFound, "Order not found.");
+        }
+
+        if (order.UserId != userId)
+        {
+            return (false, StatusCodes.Status403Forbidden, "You do not have permission to modify this order.");
         }
 
         if (order.Status == OrderStatus.Placed)
@@ -103,14 +117,18 @@ public class OrderService(MerchApiDb dbContext) : IOrderService
         return (true, StatusCodes.Status204NoContent, null);
     }
 
-    public async Task<(bool ok, int statusCode, string? Error)> CheckOutOrderAsync(int orderId)
+    public async Task<(bool ok, int statusCode, string? Error)> CheckOutOrderAsync(int orderId, string userId)
     {
         var order = await GetOrderByIdAsync(orderId);
         if (order == null)
         {
             return (false, StatusCodes.Status404NotFound, "Order not found.");
         }
-        if(order.Items.Count == 0)
+        if (order.UserId != userId)
+        {
+            return (false, StatusCodes.Status403Forbidden, "You do not have permission to modify this order.");
+        }
+        if (order.Items.Count == 0)
         {
             return(false, StatusCodes.Status400BadRequest, "Cannot checkout an empty order.");
         }
@@ -124,12 +142,17 @@ public class OrderService(MerchApiDb dbContext) : IOrderService
         return (true, StatusCodes.Status204NoContent, null);
     }
 
-    public async Task<(bool ok, int statusCode, string? Error)> SubtractOrderItemAsync(int orderId, int productId, int quantity)
+    public async Task<(bool ok, int statusCode, string? Error)> SubtractOrderItemAsync(int orderId, int productId, int quantity, string userId)
     {
         var order = await GetOrderByIdAsync(orderId);
         if (order == null)
         {
             return (false, StatusCodes.Status404NotFound, "Order not found.");
+        }
+
+        if (order.UserId != userId)
+        {
+            return (false, StatusCodes.Status403Forbidden, "You do not have permission to modify this order.");
         }
 
         if (order.Status == OrderStatus.Placed)
@@ -151,5 +174,14 @@ public class OrderService(MerchApiDb dbContext) : IOrderService
 
         await dbContext.SaveChangesAsync();
         return (true, StatusCodes.Status204NoContent, null);
+    }
+
+    public async Task<List<Order>> GetAllOrdersAsync()
+    {
+        var orders = await dbContext.Orders
+            .Include(o => o.Items)
+            .ThenInclude(oi => oi.Product)
+            .ToListAsync();
+        return orders;
     }
 }
