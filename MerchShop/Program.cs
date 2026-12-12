@@ -1,13 +1,32 @@
 using FluentValidation;
 using MerchShop.Models;
+using MerchShop.Models.Options;
 using MerchShop.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddSerilog((services, lc) => lc
+    .ReadFrom.Configuration(builder.Configuration)
+    .ReadFrom.Services(services)
+    .Enrich.FromLogContext()
+    .WriteTo.Console()
+    .WriteTo.File("orders.log"));
+
+builder.Services.AddOptions<ShopInfoOptions>()
+    .Bind(builder.Configuration.GetSection("ShopInfo"))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddOptions<MerchShop.Models.Options.TokenOptions>()
+    .Bind(builder.Configuration.GetSection("Jwt"))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 
 builder.Services.AddDbContext<MerchApiDb>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));

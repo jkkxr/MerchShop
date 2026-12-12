@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MerchShop.Services;
 
-public class OrderService(MerchApiDb dbContext) : IOrderService
+public class OrderService(MerchApiDb dbContext, ILogger<OrderService> logger) : IOrderService
 {
 
     public async Task<int> CreateOrder(string userId)
@@ -16,6 +16,9 @@ public class OrderService(MerchApiDb dbContext) : IOrderService
 
         dbContext.Orders.Add(order);
         await dbContext.SaveChangesAsync();
+
+        logger.LogInformation("Order {OrderId} created for user {UserId}", order.Id, userId);
+
         return order.Id;
     }
 
@@ -60,6 +63,10 @@ public class OrderService(MerchApiDb dbContext) : IOrderService
             }
 
             await dbContext.SaveChangesAsync();
+
+            logger.LogInformation("Updated quantity of product {ProductId} in order {OrderId} to {NewQuantity} by user {UserId}",
+                productId, order.Id, existingOrderItem.Quantity, userId);
+
             return (true, StatusCodes.Status204NoContent, null);
         }
 
@@ -85,6 +92,9 @@ public class OrderService(MerchApiDb dbContext) : IOrderService
 
         order.Items.Add(orderItem);
         await dbContext.SaveChangesAsync();
+
+        logger.LogInformation("Added product {ProductId} (quantity: {Quantity}) to order {OrderId} by user {UserId}", productId, quantity, orderId, userId);
+
         return (true, StatusCodes.Status204NoContent, null);
     }
 
@@ -139,6 +149,9 @@ public class OrderService(MerchApiDb dbContext) : IOrderService
         order.Status = OrderStatus.Placed;
         order.PLacedAt = DateTime.UtcNow;
         await dbContext.SaveChangesAsync();
+
+        logger.LogInformation("Order {OrderId} checked out by user {UserId}", orderId, userId);
+
         return (true, StatusCodes.Status204NoContent, null);
     }
 
@@ -173,6 +186,10 @@ public class OrderService(MerchApiDb dbContext) : IOrderService
         }
 
         await dbContext.SaveChangesAsync();
+
+        logger.LogInformation("Decreased quantity of product {ProductId} in order {OrderId} to {NewQuantity} by user {UserId}",
+            productId, order.Id, existingOrderItem.Quantity, userId);
+
         return (true, StatusCodes.Status204NoContent, null);
     }
 

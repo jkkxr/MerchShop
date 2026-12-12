@@ -5,9 +5,9 @@ POST {{host}}/api/account/register
 Content-Type: application/json
 
 {
-    "email": "test2@example.com",
+    "email": "test3@example.com",
     "password": "1111",
-    "displayName": "Test User 2"
+    "displayName": "Test User 3"
 }
 
 ###
@@ -16,7 +16,7 @@ POST {{host}}/api/account/login
 Content-Type: application/json
 
 {
-    "email": "test2@example.com",
+    "email": "test3@example.com",
     "password": "1111"
 }
 
@@ -48,14 +48,28 @@ POST {{host}}/api/orders
 Authorization: Bearer {{login.response.body.$.token}}
 
 ###
-POST {{host}}/api/orders/2/items
+POST {{host}}/api/orders/3/items
 Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
     "productId": 1,
-    "quantity": 1
+    "quantity": 4
 }
+
+###
+POST {{host}}/api/orders/3/items/1/subtract
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+    "productId": 1,
+    "quantity": -1
+}
+
+###
+POST {{host}}/api/orders/3/checkout
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 
 GET {{host}}/api/adminOrders
